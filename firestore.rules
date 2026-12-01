@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 게시글 컬렉션 (인증 도입 전 단계: 데이터 형태를 검증하는 범위 제한 규칙)
+    match /posts/{postId} {
+      function validPost() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['title','content','imageUrl','imageMeta','author','createdAt','updatedAt'])
+          && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+          && d.content is string && d.content.size() > 0 && d.content.size() <= 5000
+          && d.imageUrl is string && d.imageUrl.matches('https://.*') && d.imageUrl.size() <= 1000
+          && d.createdAt is timestamp && d.updatedAt is timestamp;
+      }
+
+      allow read: if true;
+      allow create: if validPost() && request.resource.data.createdAt == request.time;
+      // 생성일은 변경 불가
+      allow update: if validPost()
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if true;
+    }
+
+    // 그 외 모든 경로 차단
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+// TODO(Authentication 연결 후):
+//   create: if request.auth != null && request.resource.data.author.uid == request.auth.uid
+//   update, delete: if request.auth != null && resource.data.author.uid == request.auth.uid
