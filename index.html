@@ -75,7 +75,7 @@
             </svg>
           </div>
           <h2 class="empty-title">아직 등록된 게시글이 없습니다</h2>
-          <p class="empty-desc">샘플 이미지를 골라 첫 번째 갤러리 게시글을 작성해 보세요.</p>
+          <p class="empty-desc">사진을 업로드하거나 이야기를 적어 첫 번째 갤러리 게시글을 작성해 보세요.</p>
           <button type="button" class="btn btn-primary" id="emptyCreateBtn">
             첫 게시글 작성하기
           </button>
@@ -86,8 +86,8 @@
     <!-- 푸터 -->
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span>Gallery Board &middot; Local Storage 모드</span>
-        <span class="footer-note">Firebase Firestore &middot; Auth &middot; Cloudinary 확장 대응 구조</span>
+        <span>Gallery Board &middot; Firestore &middot; Cloudinary</span>
+        <span class="footer-note">Firebase Firestore &middot; Cloudinary 이미지 업로드 적용</span>
       </div>
     </footer>
 
@@ -100,7 +100,7 @@
       aria-labelledby="detailTitle"
       hidden
     >
-      <div class="modal-dialog modal-detail">
+      <div id="detailDialog" class="modal-dialog modal-detail">
         <button
           type="button"
           class="modal-close-floating"
@@ -113,7 +113,7 @@
           </svg>
         </button>
 
-        <div class="detail-media">
+        <div id="detailMedia" class="detail-media">
           <img id="detailImage" src="" alt="" />
         </div>
 
@@ -170,23 +170,38 @@
         <form id="postForm" class="post-form" novalidate>
           <input type="hidden" id="postIdInput" name="postId" />
 
-          <!-- 샘플 이미지 선택 영역 (추후 Cloudinary 업로더로 확장 가능) -->
+          <!-- 이미지 업로드 영역 (Cloudinary) -->
           <div class="form-group">
             <div class="form-label-row">
-              <label class="form-label">대표 이미지 선택</label>
-              <span class="form-helper" id="selectedImageLabel">샘플 이미지를 선택하세요</span>
+              <label class="form-label" for="imageFileInput">대표 이미지 (선택)</label>
+              <span class="form-helper" id="selectedImageLabel">이미지를 첨부하지 않아도 등록할 수 있어요</span>
             </div>
 
-            <div class="selected-preview-box">
-              <img id="formImagePreview" src="" alt="선택된 대표 이미지 미리보기" />
+            <div id="imageDropZone" class="selected-preview-box">
+              <img id="formImagePreview" src="" alt="선택된 대표 이미지 미리보기" hidden />
+              <div id="formImagePlaceholder" class="preview-placeholder">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                  <path d="M21 15l-5-5L5 21"></path>
+                </svg>
+                <span class="preview-placeholder-title">이미지를 선택하거나 여기에 드래그하세요</span>
+                <span class="preview-placeholder-sub">JPG, PNG, GIF, WEBP · 최대 10MB</span>
+              </div>
             </div>
 
-            <div
-              id="sampleImagePicker"
-              class="sample-picker-grid"
-              role="radiogroup"
-              aria-label="샘플 이미지 목록"
-            ></div>
+            <div class="upload-actions">
+              <label for="imageFileInput" class="btn btn-secondary upload-select-btn" id="selectImageLabel">이미지 선택</label>
+              <input type="file" id="imageFileInput" accept="image/*" hidden />
+              <button type="button" class="btn btn-ghost" id="removeImageBtn" hidden>이미지 제거</button>
+            </div>
+
+            <div id="uploadProgress" class="upload-progress" hidden aria-live="polite">
+              <div class="upload-progress-track">
+                <div id="uploadProgressBar" class="upload-progress-bar"></div>
+              </div>
+              <span class="form-helper" id="uploadProgressText">업로드 중... 0%</span>
+            </div>
           </div>
 
           <!-- 제목 입력 -->
@@ -266,7 +281,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
     <script defer src="./js/config/firebaseConfig.js"></script>
-    <script defer src="./js/config/sampleImages.js"></script>
     <script defer src="./js/utils/dateFormat.js"></script>
     <script defer src="./js/services/authService.js"></script>
     <script defer src="./js/services/mediaService.js"></script>

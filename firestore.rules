@@ -9,7 +9,7 @@ service cloud.firestore {
         return d.keys().hasOnly(['title','content','imageUrl','imageMeta','author','createdAt','updatedAt'])
           && d.title is string && d.title.size() > 0 && d.title.size() <= 80
           && d.content is string && d.content.size() > 0 && d.content.size() <= 5000
-          && d.imageUrl is string && d.imageUrl.matches('https://.*') && d.imageUrl.size() <= 1000
+          && (d.imageUrl == null || (d.imageUrl is string && (d.imageUrl == '' || (d.imageUrl.matches('https://.*') && d.imageUrl.size() <= 1000))))
           && d.createdAt is timestamp && d.updatedAt is timestamp;
       }
 

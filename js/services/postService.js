@@ -26,7 +26,7 @@
       id: doc.id,
       title: data.title,
       content: data.content,
-      imageUrl: data.imageUrl,
+      imageUrl: data.imageUrl || "",
       imageMeta: data.imageMeta || null,
       author: data.author || null,
       createdAt: _toIso(data.createdAt),
@@ -51,12 +51,16 @@
     const currentUser = App.authService.getCurrentUser();
     const ts = firebase.firestore.FieldValue.serverTimestamp();
     const cleanTitle = title.trim();
+    const cleanImageUrl = typeof imageUrl === "string" ? imageUrl.trim() : "";
+    const cleanImageMeta = cleanImageUrl
+      ? imageMeta || { source: "cloudinary", publicId: null, alt: cleanTitle }
+      : null;
 
     const payload = {
       title: cleanTitle,
       content: content.trim(),
-      imageUrl,
-      imageMeta: imageMeta || { source: "sample", sampleId: null, alt: cleanTitle },
+      imageUrl: cleanImageUrl,
+      imageMeta: cleanImageMeta,
       author: { uid: currentUser.uid, displayName: currentUser.displayName },
       createdAt: ts,
       updatedAt: ts,
@@ -74,11 +78,17 @@
       throw new Error("수정할 게시글을 찾을 수 없습니다.");
     }
 
+    const cleanTitle = title.trim();
+    const cleanImageUrl = typeof imageUrl === "string" ? imageUrl.trim() : "";
+    const cleanImageMeta = cleanImageUrl
+      ? imageMeta || doc.data().imageMeta || { source: "cloudinary", publicId: null, alt: cleanTitle }
+      : null;
+
     await ref.update({
-      title: title.trim(),
+      title: cleanTitle,
       content: content.trim(),
-      imageUrl,
-      imageMeta: imageMeta || doc.data().imageMeta || null,
+      imageUrl: cleanImageUrl,
+      imageMeta: cleanImageMeta,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     });
     return getPostById(id);
