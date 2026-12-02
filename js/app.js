@@ -9,6 +9,8 @@
 
   const state = {
     posts: [],
+    currentUser: null,
+    authMode: "login",
     activePostId: null,
     editingPostId: null,
     selectedFile: null,
@@ -16,6 +18,7 @@
     existingImageUrl: "",
     existingImageMeta: null,
     isSubmitting: false,
+    isAuthSubmitting: false,
     toastTimer: null,
   };
 
@@ -26,6 +29,17 @@
     dom.galleryGrid = document.getElementById("galleryGrid");
     dom.emptyState = document.getElementById("emptyState");
     dom.postCountBadge = document.getElementById("postCountBadge");
+    dom.toolbarHint = document.getElementById("toolbarHint");
+
+    // 헤더 인증 UI
+    dom.authSlot = document.getElementById("authSlot");
+    dom.authGuestControls = document.getElementById("authGuestControls");
+    dom.authUserControls = document.getElementById("authUserControls");
+    dom.authUserAvatar = document.getElementById("authUserAvatar");
+    dom.authUserName = document.getElementById("authUserName");
+    dom.openLoginBtn = document.getElementById("openLoginBtn");
+    dom.openSignupBtn = document.getElementById("openSignupBtn");
+    dom.logoutBtn = document.getElementById("logoutBtn");
 
     dom.openCreateBtn = document.getElementById("openCreateBtn");
     dom.emptyCreateBtn = document.getElementById("emptyCreateBtn");
@@ -35,6 +49,9 @@
     dom.detailDialog = document.getElementById("detailDialog");
     dom.detailMedia = document.getElementById("detailMedia");
     dom.detailImage = document.getElementById("detailImage");
+    dom.detailAuthor = document.getElementById("detailAuthor");
+    dom.detailAuthorAvatar = document.getElementById("detailAuthorAvatar");
+    dom.detailAuthorName = document.getElementById("detailAuthorName");
     dom.detailDate = document.getElementById("detailDate");
     dom.detailEditedBadge = document.getElementById("detailEditedBadge");
     dom.detailTitle = document.getElementById("detailTitle");
@@ -67,6 +84,23 @@
     dom.confirmModal = document.getElementById("confirmModal");
     dom.confirmDeleteBtn = document.getElementById("confirmDeleteBtn");
 
+    // 로그인 / 회원가입 모달
+    dom.authModal = document.getElementById("authModal");
+    dom.authModalTitle = document.getElementById("authModalTitle");
+    dom.authTabLogin = document.getElementById("authTabLogin");
+    dom.authTabSignup = document.getElementById("authTabSignup");
+    dom.authForm = document.getElementById("authForm");
+    dom.authNameGroup = document.getElementById("authNameGroup");
+    dom.authNameInput = document.getElementById("authNameInput");
+    dom.authEmailInput = document.getElementById("authEmailInput");
+    dom.authPasswordInput = document.getElementById("authPasswordInput");
+    dom.authPasswordConfirmGroup = document.getElementById("authPasswordConfirmGroup");
+    dom.authPasswordConfirmInput = document.getElementById("authPasswordConfirmInput");
+    dom.authErrorMsg = document.getElementById("authErrorMsg");
+    dom.authSubmitBtn = document.getElementById("authSubmitBtn");
+    dom.authSwitchText = document.getElementById("authSwitchText");
+    dom.authSwitchBtn = document.getElementById("authSwitchBtn");
+
     // 토스트
     dom.toast = document.getElementById("toast");
   }
@@ -75,7 +109,7 @@
      Modal Utilities
      ------------------------------------------------------------------------ */
   function syncBodyScrollLock() {
-    const anyOpen = [dom.detailModal, dom.formModal, dom.confirmModal].some(
+    const anyOpen = [dom.detailModal, dom.formModal, dom.confirmModal, dom.authModal].some(
       (modal) => !modal.hidden
     );
     document.body.classList.toggle("modal-open", anyOpen);
@@ -88,6 +122,9 @@
 
   function closeModal(modalEl) {
     if (modalEl === dom.formModal && state.isSubmitting) {
+      return;
+    }
+    if (modalEl === dom.authModal && state.isAuthSubmitting) {
       return;
     }
     if (modalEl === dom.formModal) {
@@ -113,6 +150,207 @@
       imgEl.onerror = null;
       imgEl.src = App.mediaService.getFallbackImage();
     };
+  }
+
+  function getAuthorDisplayName(post) {
+    if (post && post.author) {
+      if (typeof post.author.displayName === "string" && post.author.displayName.trim()) {
+        return post.author.displayName.trim();
+      }
+      if (typeof post.author.email === "string" && post.author.email.includes("@")) {
+        return post.author.email.split("@")[0];
+      }
+    }
+    return "알 수 없음";
+  }
+
+  function getInitialChar(name) {
+    const trimmed = typeof name === "string" ? name.trim() : "";
+    return trimmed ? trimmed.charAt(0).toUpperCase() : "?";
+  }
+
+  /* ------------------------------------------------------------------------
+     Authentication UI & Modal
+     ------------------------------------------------------------------------ */
+  function renderAuthUI(user) {
+    const signedIn = Boolean(user && user.uid);
+    dom.authGuestControls.hidden = signedIn;
+    dom.authUserControls.hidden = !signedIn;
+    dom.openCreateBtn.hidden = !signedIn;
+
+    if (signedIn) {
+      const displayName = user.displayName || "사용자";
+      dom.authUserAvatar.textContent = getInitialChar(displayName);
+      dom.authUserName.textContent = displayName;
+      dom.authUserName.title = user.email || displayName;
+      dom.emptyCreateBtn.textContent = "첫 게시글 작성하기";
+      if (dom.toolbarHint) {
+        dom.toolbarHint.textContent = "카드를 클릭하면 게시글 상세 내용을 확인할 수 있습니다.";
+      }
+    } else {
+      dom.authUserAvatar.textContent = "";
+      dom.authUserName.textContent = "";
+      dom.authUserName.removeAttribute("title");
+      dom.emptyCreateBtn.textContent = "로그인 후 첫 게시글 작성하기";
+      if (dom.toolbarHint) {
+        dom.toolbarHint.textContent =
+          "로그인하면 새 게시글을 작성할 수 있습니다. 카드를 클릭해 상세 내용을 확인하세요.";
+      }
+    }
+  }
+
+  function handleAuthStateChanged(user) {
+    state.currentUser = user;
+    renderAuthUI(user);
+    renderGallery();
+
+    if (!dom.detailModal.hidden && state.activePostId) {
+      const activePost = state.posts.find((item) => item.id === state.activePostId);
+      const canModify = activePost ? App.authService.canModifyPost(activePost) : false;
+      dom.detailEditBtn.hidden = !canModify;
+      dom.detailDeleteBtn.hidden = !canModify;
+    }
+
+    if (!user) {
+      if (!dom.confirmModal.hidden) {
+        closeModal(dom.confirmModal);
+      }
+      if (!dom.formModal.hidden && !state.isSubmitting) {
+        closeModal(dom.formModal);
+      }
+    }
+  }
+
+  function showAuthError(message) {
+    dom.authErrorMsg.textContent = message;
+    dom.authErrorMsg.hidden = false;
+  }
+
+  function clearAuthError() {
+    dom.authErrorMsg.textContent = "";
+    dom.authErrorMsg.hidden = true;
+  }
+
+  function setAuthSubmittingState(submitting) {
+    state.isAuthSubmitting = submitting;
+    dom.authNameInput.disabled = submitting;
+    dom.authEmailInput.disabled = submitting;
+    dom.authPasswordInput.disabled = submitting;
+    dom.authPasswordConfirmInput.disabled = submitting;
+    dom.authTabLogin.disabled = submitting;
+    dom.authTabSignup.disabled = submitting;
+    dom.authSubmitBtn.disabled = submitting;
+    dom.authSwitchBtn.disabled = submitting;
+    dom.authModal
+      .querySelectorAll('[data-close-modal="authModal"]')
+      .forEach((btn) => {
+        btn.disabled = submitting;
+      });
+
+    if (submitting) {
+      dom.authSubmitBtn.textContent =
+        state.authMode === "signup" ? "가입 처리 중..." : "로그인 중...";
+    } else {
+      dom.authSubmitBtn.textContent = state.authMode === "signup" ? "회원가입" : "로그인";
+    }
+  }
+
+  function setAuthMode(mode) {
+    const isSignup = mode === "signup";
+    state.authMode = isSignup ? "signup" : "login";
+
+    dom.authModalTitle.textContent = isSignup ? "회원가입" : "로그인";
+    dom.authTabLogin.classList.toggle("is-active", !isSignup);
+    dom.authTabSignup.classList.toggle("is-active", isSignup);
+    dom.authTabLogin.setAttribute("aria-selected", String(!isSignup));
+    dom.authTabSignup.setAttribute("aria-selected", String(isSignup));
+
+    dom.authNameGroup.hidden = !isSignup;
+    dom.authPasswordConfirmGroup.hidden = !isSignup;
+    dom.authPasswordConfirmInput.required = isSignup;
+    dom.authPasswordInput.setAttribute(
+      "autocomplete",
+      isSignup ? "new-password" : "current-password"
+    );
+
+    dom.authSubmitBtn.textContent = isSignup ? "회원가입" : "로그인";
+    dom.authSwitchText.textContent = isSignup
+      ? "이미 계정이 있으신가요?"
+      : "아직 계정이 없으신가요?";
+    dom.authSwitchBtn.textContent = isSignup ? "로그인" : "회원가입";
+    clearAuthError();
+  }
+
+  function openAuthModal(mode = "login") {
+    dom.authForm.reset();
+    setAuthMode(mode);
+    setAuthSubmittingState(false);
+    openModal(dom.authModal);
+
+    if (mode === "signup") {
+      dom.authNameInput.focus();
+    } else {
+      dom.authEmailInput.focus();
+    }
+  }
+
+  async function handleAuthSubmit(event) {
+    event.preventDefault();
+    if (state.isAuthSubmitting) return;
+    clearAuthError();
+
+    const email = dom.authEmailInput.value.trim();
+    const password = dom.authPasswordInput.value;
+    const displayName = dom.authNameInput.value.trim();
+    const passwordConfirm = dom.authPasswordConfirmInput.value;
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showAuthError("올바른 이메일 주소를 입력해 주세요.");
+      dom.authEmailInput.focus();
+      return;
+    }
+
+    if (!password || password.length < 6) {
+      showAuthError("비밀번호는 6자 이상 입력해 주세요.");
+      dom.authPasswordInput.focus();
+      return;
+    }
+
+    if (state.authMode === "signup" && password !== passwordConfirm) {
+      showAuthError("비밀번호와 비밀번호 확인이 일치하지 않습니다.");
+      dom.authPasswordConfirmInput.focus();
+      return;
+    }
+
+    setAuthSubmittingState(true);
+
+    try {
+      if (state.authMode === "signup") {
+        await App.authService.signUp({ email, password, displayName });
+        setAuthSubmittingState(false);
+        closeModal(dom.authModal);
+        showToast("회원가입이 완료되었습니다. 환영합니다!");
+      } else {
+        await App.authService.signIn({ email, password });
+        setAuthSubmittingState(false);
+        closeModal(dom.authModal);
+        showToast("로그인되었습니다.");
+      }
+    } catch (error) {
+      console.error("인증 처리 실패:", error);
+      setAuthSubmittingState(false);
+      showAuthError((error && error.message) || "인증 처리 중 오류가 발생했습니다.");
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await App.authService.signOut();
+      showToast("로그아웃되었습니다.");
+    } catch (error) {
+      console.error("로그아웃 실패:", error);
+      showToast("로그아웃 중 오류가 발생했습니다.");
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -191,6 +429,33 @@
     excerpt.className = "card-excerpt";
     excerpt.textContent = post.content;
 
+    const authorRow = document.createElement("div");
+    authorRow.className = "card-author-row";
+
+    const authorWrap = document.createElement("span");
+    authorWrap.className = "card-author";
+
+    const authorName = getAuthorDisplayName(post);
+    const authorAvatar = document.createElement("span");
+    authorAvatar.className = "author-avatar-sm";
+    authorAvatar.setAttribute("aria-hidden", "true");
+    authorAvatar.textContent = getInitialChar(authorName);
+
+    const authorNameEl = document.createElement("span");
+    authorNameEl.className = "card-author-name";
+    authorNameEl.textContent = authorName;
+
+    authorWrap.appendChild(authorAvatar);
+    authorWrap.appendChild(authorNameEl);
+    authorRow.appendChild(authorWrap);
+
+    if (App.authService.canModifyPost(post)) {
+      const myBadge = document.createElement("span");
+      myBadge.className = "my-post-badge";
+      myBadge.textContent = "내 글";
+      authorRow.appendChild(myBadge);
+    }
+
     const footer = document.createElement("div");
     footer.className = "card-footer";
 
@@ -207,6 +472,7 @@
 
     body.appendChild(title);
     body.appendChild(excerpt);
+    body.appendChild(authorRow);
     body.appendChild(footer);
 
     article.appendChild(thumbWrap);
@@ -251,6 +517,10 @@
       dom.detailImage.alt = "";
     }
 
+    const authorName = getAuthorDisplayName(post);
+    dom.detailAuthorAvatar.textContent = getInitialChar(authorName);
+    dom.detailAuthorName.textContent = authorName;
+
     dom.detailDate.textContent = App.dateUtils.formatDateTime(post.createdAt);
     dom.detailDate.dateTime = post.createdAt;
 
@@ -263,7 +533,7 @@
     dom.detailTitle.textContent = post.title;
     dom.detailContent.textContent = post.content;
 
-    // 추후 Firebase Auth 연동 시 작성자 권한에 따라 수정/삭제 버튼 표시 제어
+    // 현재 로그인한 사용자의 UID를 기준으로 수정/삭제 버튼 표시 제어
     const canModify = App.authService.canModifyPost(post);
     dom.detailEditBtn.hidden = !canModify;
     dom.detailDeleteBtn.hidden = !canModify;
@@ -396,6 +666,12 @@
   }
 
   function openCreateForm() {
+    if (!App.authService.isSignedIn()) {
+      showToast("로그인한 사용자만 게시글을 작성할 수 있습니다.");
+      openAuthModal("login");
+      return;
+    }
+
     state.editingPostId = null;
     state.selectedFile = null;
     state.existingImageUrl = "";
@@ -421,6 +697,11 @@
     const post = await App.postService.getPostById(postId);
     if (!post) {
       showToast("수정할 게시글을 찾을 수 없습니다.");
+      return;
+    }
+
+    if (!App.authService.canModifyPost(post)) {
+      showToast("본인이 작성한 게시글만 수정할 수 있습니다.");
       return;
     }
 
@@ -517,7 +798,7 @@
     } catch (error) {
       console.error(error);
       if (error && error.code === "permission-denied") {
-        showFormError("Firestore 보안 규칙에 의해 저장이 거부되었습니다. 규칙 설정을 확인해 주세요.");
+        showFormError("권한이 없거나 Firestore 보안 규칙에 의해 저장이 거부되었습니다. 로그인 상태와 규칙을 확인해 주세요.");
       } else {
         showFormError(
           (error && error.message) || "저장 중 오류가 발생했습니다. 다시 시도해 주세요."
@@ -534,6 +815,11 @@
      ------------------------------------------------------------------------ */
   function openDeleteConfirm() {
     if (!state.activePostId) return;
+    const activePost = state.posts.find((item) => item.id === state.activePostId);
+    if (!App.authService.canModifyPost(activePost)) {
+      showToast("본인이 작성한 게시글만 삭제할 수 있습니다.");
+      return;
+    }
     openModal(dom.confirmModal);
   }
 
@@ -550,7 +836,11 @@
       showToast("게시글이 삭제되었습니다.");
     } catch (error) {
       console.error(error);
-      showToast("삭제 중 오류가 발생했습니다.");
+      if (error && error.code === "permission-denied") {
+        showToast("삭제 권한이 없습니다. 본인이 작성한 게시글만 삭제할 수 있습니다.");
+      } else {
+        showToast((error && error.message) || "삭제 중 오류가 발생했습니다.");
+      }
     }
   }
 
@@ -558,6 +848,17 @@
      Event Binding & Initialization
      ------------------------------------------------------------------------ */
   function bindEvents() {
+    dom.openLoginBtn.addEventListener("click", () => openAuthModal("login"));
+    dom.openSignupBtn.addEventListener("click", () => openAuthModal("signup"));
+    dom.logoutBtn.addEventListener("click", handleLogout);
+
+    dom.authTabLogin.addEventListener("click", () => setAuthMode("login"));
+    dom.authTabSignup.addEventListener("click", () => setAuthMode("signup"));
+    dom.authSwitchBtn.addEventListener("click", () => {
+      setAuthMode(state.authMode === "login" ? "signup" : "login");
+    });
+    dom.authForm.addEventListener("submit", handleAuthSubmit);
+
     dom.openCreateBtn.addEventListener("click", openCreateForm);
     dom.emptyCreateBtn.addEventListener("click", openCreateForm);
 
@@ -611,7 +912,7 @@
     });
 
     // 배경 클릭으로 모달 닫기
-    [dom.detailModal, dom.formModal, dom.confirmModal].forEach((modal) => {
+    [dom.detailModal, dom.formModal, dom.confirmModal, dom.authModal].forEach((modal) => {
       modal.addEventListener("click", (event) => {
         if (event.target === modal) {
           closeModal(modal);
@@ -622,7 +923,9 @@
     // ESC 키로 최상단 모달 닫기
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
-      if (!dom.confirmModal.hidden) {
+      if (!dom.authModal.hidden) {
+        closeModal(dom.authModal);
+      } else if (!dom.confirmModal.hidden) {
         closeModal(dom.confirmModal);
       } else if (!dom.formModal.hidden) {
         closeModal(dom.formModal);
@@ -635,6 +938,8 @@
   async function init() {
     cacheDom();
     bindEvents();
+    renderAuthUI(App.authService.getCurrentUser());
+    App.authService.onAuthStateChanged(handleAuthStateChanged);
     await loadAndRenderPosts();
   }
 

@@ -31,10 +31,22 @@
         </a>
 
         <div class="header-actions">
-          <!-- 추후 Firebase Auth 연동 시 로그인/프로필 영역이 배치될 슬롯 -->
-          <div id="authSlot" class="auth-slot" hidden></div>
+          <!-- Firebase Authentication 로그인/프로필 영역 -->
+          <div id="authSlot" class="auth-slot">
+            <div id="authGuestControls" class="auth-guest-actions" hidden>
+              <button type="button" class="btn btn-ghost" id="openLoginBtn">로그인</button>
+              <button type="button" class="btn btn-secondary" id="openSignupBtn">회원가입</button>
+            </div>
+            <div id="authUserControls" class="auth-user-actions" hidden>
+              <div class="auth-user-pill">
+                <span id="authUserAvatar" class="auth-avatar" aria-hidden="true"></span>
+                <span id="authUserName" class="auth-user-name"></span>
+              </div>
+              <button type="button" class="btn btn-ghost" id="logoutBtn">로그아웃</button>
+            </div>
+          </div>
 
-          <button type="button" class="btn btn-primary" id="openCreateBtn">
+          <button type="button" class="btn btn-primary" id="openCreateBtn" hidden>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="12" y1="5" x2="12" y2="19"></line>
               <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -54,7 +66,7 @@
             <h1 class="board-title">갤러리 피드</h1>
             <span class="post-count-badge" id="postCountBadge">총 0개</span>
           </div>
-          <p class="toolbar-hint">카드를 클릭하면 게시글 상세 내용을 확인할 수 있습니다.</p>
+          <p class="toolbar-hint" id="toolbarHint">카드를 클릭하면 게시글 상세 내용을 확인할 수 있습니다.</p>
         </section>
 
         <!-- 갤러리 카드 그리드 (PC 3열 / 태블릿 2열 / 모바일 1열) -->
@@ -86,8 +98,8 @@
     <!-- 푸터 -->
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span>Gallery Board &middot; Firestore &middot; Cloudinary</span>
-        <span class="footer-note">Firebase Firestore &middot; Cloudinary 이미지 업로드 적용</span>
+        <span>Gallery Board &middot; Firebase Auth &middot; Firestore &middot; Cloudinary</span>
+        <span class="footer-note">Firebase Auth &middot; Firestore &middot; Cloudinary 적용</span>
       </div>
     </footer>
 
@@ -119,6 +131,11 @@
 
         <div class="detail-body">
           <div class="detail-meta">
+            <span id="detailAuthor" class="detail-author">
+              <span id="detailAuthorAvatar" class="author-avatar-sm" aria-hidden="true"></span>
+              <span id="detailAuthorName" class="detail-author-name"></span>
+            </span>
+            <span class="meta-sep" aria-hidden="true">&middot;</span>
             <time id="detailDate" class="detail-date"></time>
             <span id="detailEditedBadge" class="edited-badge" hidden>수정됨</span>
           </div>
@@ -274,12 +291,129 @@
       </div>
     </div>
 
+    <!-- 로그인 / 회원가입 모달 -->
+    <div
+      id="authModal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="authModalTitle"
+      hidden
+    >
+      <div class="modal-dialog modal-auth">
+        <div class="modal-header">
+          <h2 id="authModalTitle" class="modal-title">로그인</h2>
+          <button
+            type="button"
+            class="icon-btn"
+            data-close-modal="authModal"
+            aria-label="인증 창 닫기"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="인증 방식 선택">
+          <button
+            type="button"
+            id="authTabLogin"
+            class="auth-tab is-active"
+            role="tab"
+            aria-selected="true"
+            data-auth-tab="login"
+          >
+            로그인
+          </button>
+          <button
+            type="button"
+            id="authTabSignup"
+            class="auth-tab"
+            role="tab"
+            aria-selected="false"
+            data-auth-tab="signup"
+          >
+            회원가입
+          </button>
+        </div>
+
+        <form id="authForm" class="auth-form" novalidate>
+          <div class="form-group" id="authNameGroup" hidden>
+            <label for="authNameInput" class="form-label">닉네임 (선택)</label>
+            <input
+              type="text"
+              id="authNameInput"
+              name="displayName"
+              class="form-input"
+              maxlength="30"
+              placeholder="표시할 이름 (미입력 시 이메일 앞부분 사용)"
+              autocomplete="nickname"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="authEmailInput" class="form-label">이메일 <span class="required">*</span></label>
+            <input
+              type="email"
+              id="authEmailInput"
+              name="email"
+              class="form-input"
+              placeholder="name@example.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="authPasswordInput" class="form-label">비밀번호 <span class="required">*</span></label>
+            <input
+              type="password"
+              id="authPasswordInput"
+              name="password"
+              class="form-input"
+              placeholder="6자 이상 입력하세요"
+              minlength="6"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+
+          <div class="form-group" id="authPasswordConfirmGroup" hidden>
+            <label for="authPasswordConfirmInput" class="form-label">비밀번호 확인 <span class="required">*</span></label>
+            <input
+              type="password"
+              id="authPasswordConfirmInput"
+              name="passwordConfirm"
+              class="form-input"
+              placeholder="비밀번호를 한 번 더 입력하세요"
+              minlength="6"
+              autocomplete="new-password"
+            />
+          </div>
+
+          <p id="authErrorMsg" class="form-error" role="alert" hidden></p>
+
+          <button type="submit" class="btn btn-primary auth-submit-btn" id="authSubmitBtn">
+            로그인
+          </button>
+
+          <p class="auth-switch-hint">
+            <span id="authSwitchText">아직 계정이 없으신가요?</span>
+            <button type="button" id="authSwitchBtn" class="auth-switch-link">회원가입</button>
+          </p>
+        </form>
+      </div>
+    </div>
+
     <!-- 토스트 알림 -->
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <!-- 모듈 스크립트 (file:// 및 로컬 서버 환경 모두 동작하도록 순차 로드) -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script defer src="./js/config/firebaseConfig.js"></script>
     <script defer src="./js/utils/dateFormat.js"></script>
     <script defer src="./js/services/authService.js"></script>

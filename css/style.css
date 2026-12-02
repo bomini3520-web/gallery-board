@@ -146,6 +146,49 @@ textarea {
   gap: 10px;
 }
 
+.auth-slot,
+.auth-guest-actions,
+.auth-user-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.auth-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px 0 6px;
+  border-radius: 999px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+}
+
+.auth-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: var(--accent);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.auth-user-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* --------------------------------------------------------------------------
    Buttons
    -------------------------------------------------------------------------- */
@@ -381,6 +424,56 @@ textarea {
   overflow: hidden;
 }
 
+.card-author-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.card-author,
+.detail-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.author-avatar-sm {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.card-author-name,
+.detail-author-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.my-post-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
 .card-footer {
   margin-top: auto;
   padding-top: 10px;
@@ -559,8 +652,13 @@ textarea {
 .detail-meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 8px;
+}
+
+.meta-sep {
+  color: var(--border-strong);
 }
 
 .detail-date {
@@ -818,6 +916,74 @@ textarea {
   gap: 8px;
 }
 
+/* 로그인 / 회원가입 모달 */
+.modal-auth {
+  max-width: 420px;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin: 18px 24px 0;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-subtle);
+}
+
+.auth-tab {
+  height: 36px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.auth-tab.is-active {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+
+.auth-form {
+  padding: 18px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-submit-btn {
+  width: 100%;
+  height: 44px;
+  margin-top: 4px;
+}
+
+.auth-switch-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.auth-switch-link {
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-switch-link:hover {
+  text-decoration: underline;
+}
+
 /* --------------------------------------------------------------------------
    Toast
    -------------------------------------------------------------------------- */
@@ -897,6 +1063,26 @@ textarea {
     height: 62px;
   }
 
+  .header-actions {
+    gap: 6px;
+  }
+
+  .header-actions .btn {
+    height: 36px;
+    padding: 0 11px;
+    font-size: 0.82rem;
+  }
+
+  .auth-user-pill {
+    height: 36px;
+    padding: 0 10px 0 5px;
+  }
+
+  .auth-user-name {
+    max-width: 72px;
+    font-size: 0.8rem;
+  }
+
   .brand-sub {
     display: none;
   }
@@ -940,6 +1126,14 @@ textarea {
   }
 
   .post-form {
+    padding: 16px 18px 20px;
+  }
+
+  .auth-tabs {
+    margin: 16px 18px 0;
+  }
+
+  .auth-form {
     padding: 16px 18px 20px;
   }
 }

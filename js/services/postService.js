@@ -49,6 +49,10 @@
   /** 게시글 생성 */
   async function createPost({ title, content, imageUrl, imageMeta }) {
     const currentUser = App.authService.getCurrentUser();
+    if (!currentUser || !currentUser.uid) {
+      throw new Error("로그인한 사용자만 게시글을 작성할 수 있습니다.");
+    }
+
     const ts = firebase.firestore.FieldValue.serverTimestamp();
     const cleanTitle = title.trim();
     const cleanImageUrl = typeof imageUrl === "string" ? imageUrl.trim() : "";
@@ -61,7 +65,11 @@
       content: content.trim(),
       imageUrl: cleanImageUrl,
       imageMeta: cleanImageMeta,
-      author: { uid: currentUser.uid, displayName: currentUser.displayName },
+      author: {
+        uid: currentUser.uid,
+        displayName: currentUser.displayName,
+        email: currentUser.email || "",
+      },
       createdAt: ts,
       updatedAt: ts,
     };
@@ -72,10 +80,19 @@
 
   /** 게시글 수정 */
   async function updatePost(id, { title, content, imageUrl, imageMeta }) {
+    const currentUser = App.authService.getCurrentUser();
+    if (!currentUser || !currentUser.uid) {
+      throw new Error("로그인이 필요합니다.");
+    }
+
     const ref = _col().doc(id);
     const doc = await ref.get();
     if (!doc.exists) {
       throw new Error("수정할 게시글을 찾을 수 없습니다.");
+    }
+
+    if (!App.authService.canModifyPost(_fromDoc(doc))) {
+      throw new Error("본인이 작성한 게시글만 수정할 수 있습니다.");
     }
 
     const cleanTitle = title.trim();
@@ -96,7 +113,22 @@
 
   /** 게시글 삭제 */
   async function deletePost(id) {
-    await _col().doc(id).delete();
+    const currentUser = App.authService.getCurrentUser();
+    if (!currentUser || !currentUser.uid) {
+      throw new Error("로그인이 필요합니다.");
+    }
+
+    const ref = _col().doc(id);
+    const doc = await ref.get();
+    if (!doc.exists) {
+      throw new Error("삭제할 게시글을 찾을 수 없습니다.");
+    }
+
+    if (!App.authService.canModifyPost(_fromDoc(doc))) {
+      throw new Error("본인이 작성한 게시글만 삭제할 수 있습니다.");
+    }
+
+    await ref.delete();
     return true;
   }
 

@@ -1,6 +1,6 @@
 /**
  * firebaseConfig.js
- * Firebase 웹 앱 설정 및 Firestore 초기화 (compat SDK, CDN 로드).
+ * Firebase 웹 앱 설정 및 Firestore / Authentication 초기화 (compat SDK, CDN 로드).
  * 참고: 웹 apiKey는 비밀키가 아니며, 실제 보호는 Firestore 보안 규칙(firestore.rules)이 담당합니다.
  */
 (function (global) {
@@ -26,6 +26,6 @@
 
   App.firebase = {
     db: firebase.firestore(),
-    // 다음 단계: App.firebase.auth = firebase.auth(); (Authentication 연결)
+    auth: firebase.auth(),
   };
 })(window);
